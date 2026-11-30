@@ -34,7 +34,7 @@
             <div class="quiz-meta u-display-none" id="quizMetaBar"><div class="quiz-meta-left"><span class="quiz-topic" id="quizTopicLabel"></span><span class="quiz-counter">Question <span id="questionNumber">1</span> of <span id="totalQuestions">?</span></span></div><div class="timer-ring-wrap"><div class="timer-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle class="timer-ring-track" cx="28" cy="28" r="24"/><circle class="timer-ring-fill" id="timerRingFill" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg><div class="timer-number" id="timerNumber">30</div></div><span class="timer-label">seconds</span></div></div>
             <div class="quiz-progress-row u-display-none" id="quizProgressRow"><div class="quiz-progress-bar"><div class="quiz-progress-fill u-width-0" id="progressFill"></div></div><span class="quiz-progress-pct" id="progressPct">0%</span></div>
             <div class="quiz-loading" id="quizLoadingState"><div class="quiz-loading-spinner"></div><h3>Loading your quiz...</h3><p id="loadingTopicLabel">Fetching questions from the server.</p></div>
-            <div class="question-card u-display-none" id="questionCard"><div id="quizContainer"></div><div class="quiz-nav"><button class="btn ghost" id="prevBtn">← Back</button><button class="btn primary" id="submitBtn">Submit Answer</button><button class="btn ghost u-display-color-0e7fe" id="reportBtn">🚩 Report Issue</button></div></div>
+            <div class="question-card u-display-none" id="questionCard"><div id="quizContainer"></div><div class="quiz-nav"><button class="btn ghost" id="prevBtn">← Back</button><button class="btn ghost" id="pauseQuizBtn" type="button">Pause Quiz</button><button class="btn primary" id="submitBtn">Submit Answer</button><button class="btn ghost u-display-color-0e7fe" id="reportBtn">🚩 Report Issue</button></div></div>
             <div class="dot-nav u-display-none" id="dotNav"></div>
         </div>
     </main>
@@ -108,6 +108,8 @@
     }
     let currentIndex = 0;
     let answered = false;
+    let quizPaused = false;
+    let pausedQuestionIndex = -1;
     let timerInterval = null;
     let currentTimeLimit = TIME_LIMITS.DEFAULT;
     let timeLeft = currentTimeLimit;
@@ -134,6 +136,7 @@
     const submitBtn = document.getElementById("submitBtn");
     const prevBtn = document.getElementById("prevBtn");
     const reportBtn = document.getElementById("reportBtn");
+    const pauseQuizBtn = document.getElementById("pauseQuizBtn");
     const reportModal = document.getElementById("reportModal");
     const reportReasonSelect = document.getElementById("reportReasonSelect");
     const reportNotesInput = document.getElementById("reportNotesInput");
@@ -459,7 +462,7 @@
                 history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
             }
 
-            quizData = rawList.map(mapBackendQuestion);
+            quizPaused = false;\n            pausedQuestionIndex = -1;\n            pauseQuizBtn.textContent = "Pause Quiz";\n            quizData = rawList.map(mapBackendQuestion);
             results.length = 0;
             quizRun++;
             recheckRunning.clear();
@@ -558,7 +561,7 @@
     }
 
     function tickTimer() {
-        if (timedIndex < 0) return;
+        if (quizPaused || timedIndex < 0) return;
         const idx = timedIndex;
         const limitMs = limitMsFor(idx);
         const spent = Math.min(limitMs, segmentBase + (Date.now() - segmentStart));
@@ -621,7 +624,75 @@
         }
     }
 
+    // Pause freezes the currently running question clock without marking it complete.
+    // Answers, question index, and all per-question elapsed times remain in memory.
+    function pauseQuiz() {
+        if (quizPaused || !quizData.length) return;
+        if (timedIndex >= 0) {
+            const idx = timedIndex;
+            spentMs[idx] = Math.min(limitMsFor(idx), segmentBase + (Date.now() - segmentStart));
+            pausedQuestionIndex = idx;
+            timedIndex = -1;
+        } else {
+            pausedQuestionIndex = currentIndex;
+        }
+        clearInterval(timerInterval);
+        timerInterval = null;
+        quizPaused = true;
+        pauseQuizBtn.textContent = "Resume Quiz";
+        pauseQuizBtn.setAttribute("aria-label", "Resume quiz");
+        quizContainer.style.pointerEvents = "none";
+        quizContainer.style.opacity = ".55";
+        prevBtn.disabled = true;
+        submitBtn.disabled = true;
+        reportBtn.disabled = true;
+        const label = document.querySelector(".timer-label");
+        if (label) label.textContent = "paused";
+        let notice = document.getElementById("quizPausedNotice");
+        if (!notice) {
+            notice = document.createElement("div");
+            notice.id = "quizPausedNotice";
+            notice.setAttribute("role", "status");
+            notice.style.cssText = "margin:0 0 12px;padding:12px 16px;border-radius:10px;background:#eff6ff;color:#1e40af;font-weight:700;text-align:center;";
+            questionCard.insertBefore(notice, quizContainer);
+        }
+        notice.textContent = "Quiz paused. Your answers and remaining time are saved on this page.";
+        paintTimer();
+        if (label) label.textContent = "paused";
+    }
+
+    function resumeQuiz() {
+        if (!quizPaused) return;
+        quizPaused = false;
+        pauseQuizBtn.textContent = "Pause Quiz";
+        pauseQuizBtn.setAttribute("aria-label", "Pause quiz");
+        quizContainer.style.pointerEvents = "";
+        quizContainer.style.opacity = "";
+        prevBtn.disabled = false;
+        submitBtn.disabled = false;
+        reportBtn.disabled = false;
+        const notice = document.getElementById("quizPausedNotice");
+        if (notice) notice.remove();
+        const idx = pausedQuestionIndex >= 0 ? pausedQuestionIndex : currentIndex;
+        pausedQuestionIndex = -1;
+        if (results[idx] === null && !frozenClocks.has(idx)) {
+            timedIndex = idx;
+            segmentBase = spentMs[idx] || 0;
+            segmentStart = Date.now();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(tickTimer, 250);
+        }
+        renderQuestion();
+        paintTimer();
+    }
+
+    pauseQuizBtn.addEventListener("click", () => {
+        if (quizPaused) resumeQuiz();
+        else pauseQuiz();
+    });
+
     function renderQuestion() {
+        if (quizPaused) return;
         // No stopTimer() here: moving between questions must not pause the clock of the open question.
         answered = results[currentIndex] !== null;
         buildQuestion();
