@@ -462,7 +462,9 @@
                 history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
             }
 
-            quizPaused = false;\n            pausedQuestionIndex = -1;\n            pauseQuizBtn.textContent = "Pause Quiz";\n            quizData = rawList.map(mapBackendQuestion);
+            quizPaused = false;
+            pausedQuestionIndex = -1;
+            pauseQuizBtn.textContent = "Pause Quiz";\n            quizData = rawList.map(mapBackendQuestion);
             results.length = 0;
             quizRun++;
             recheckRunning.clear();
