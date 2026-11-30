@@ -141,6 +141,51 @@ public class QuestionReportController {
     }
 
 
+    /** Admin correction workflow: update the reported question and resolve its report as FIXED. */
+    @PutMapping("/api/admin/reports/{id}/question")
+    public ResponseEntity<Map<String, Object>> updateReportedQuestion(
+            @PathVariable Long id,
+            @RequestBody QuestionEditRequest req,
+            HttpSession session) {
+        if (!isAdmin(session)) return forbidden();
+        Optional<QuestionReport> reportOpt = reportRepository.findById(id);
+        if (reportOpt.isEmpty()) return ResponseEntity.status(404).body(err("Report not found."));
+        QuestionReport report = reportOpt.get();
+        Optional<Question> questionOpt = questionRepository.findById(report.getQuestionId());
+        if (questionOpt.isEmpty()) return ResponseEntity.status(404).body(err("Question no longer exists."));
+        if (req.questionText == null || req.questionText.isBlank())
+            return ResponseEntity.badRequest().body(err("Question text is required."));
+        Question q = questionOpt.get();
+        q.setQuestionText(req.questionText.trim());
+        if (req.optionA != null) q.setOptionA(req.optionA.trim());
+        if (req.optionB != null) q.setOptionB(req.optionB.trim());
+        if (req.optionC != null) q.setOptionC(req.optionC.trim());
+        if (req.optionD != null) q.setOptionD(req.optionD.trim());
+        if (req.correctAnswer != null) q.setCorrectAnswer(req.correctAnswer.trim());
+        if (req.hint != null) q.setHint(req.hint.trim());
+        if (req.explanation != null) q.setExplanation(req.explanation.trim());
+        if (req.payload != null) {
+            try {
+                if (!req.payload.isBlank()) {
+                    com.fasterxml.jackson.databind.JsonNode parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(req.payload);
+                    if (!parsed.isObject() && !parsed.isArray())
+                        return ResponseEntity.badRequest().body(err("Payload must be a JSON object or array."));
+                }
+            } catch (Exception ex) {
+                return ResponseEntity.badRequest().body(err("Payload must contain valid JSON."));
+            }
+            q.setPayload(req.payload.isBlank() ? null : req.payload);
+        }
+        questionRepository.save(q);
+        report.setStatus("FIXED");
+        report.setReviewedAt(LocalDateTime.now());
+        report.setReviewedBy((String) session.getAttribute("loggedInUserEmail"));
+        report.setAdminNote(req.adminNote == null || req.adminNote.isBlank()
+                ? "Question edited by admin." : req.adminNote.trim());
+        reportRepository.save(report);
+        return ResponseEntity.ok(Map.of("success", true, "message", "Question updated and report marked as fixed."));
+    }
+
     /** Marks a report FIXED/DISMISSED/DELETED; DELETED also removes the underlying question. */
     @PostMapping("/api/admin/reports/{id}/review")
     public ResponseEntity<Map<String, Object>> reviewReport(
