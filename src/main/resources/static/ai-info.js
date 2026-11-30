@@ -125,7 +125,7 @@ html.force-mobile-nav .aiinfo-btn{display:none!important}
             b.className = "aiinfo-btn";
             b.title = "How AI is used in this app";
             b.setAttribute("aria-label", "How AI is used in this app");
-            b.textContent = "AI";
+            b.textContent = "ⓘ";
             b.addEventListener("click", open);
             footer.appendChild(b);
         }
