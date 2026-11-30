@@ -6,7 +6,18 @@ document.addEventListener("DOMContentLoaded", () => {
     errorDiv.style.cssText = "margin-top:12px; padding:10px 14px; border-radius:8px; font-size:0.85rem; display:none;";
     form.appendChild(errorDiv);
 
-    const passwordInput = document.getElementById("pw");\n    const passwordToggle = document.getElementById("toggleLoginPassword");\n    if (passwordInput && passwordToggle) {\n        passwordToggle.addEventListener("click", () => {\n            const reveal = passwordInput.type === "password";\n            passwordInput.type = reveal ? "text" : "password";\n            passwordToggle.textContent = reveal ? "Hide" : "Show";\n            passwordToggle.setAttribute("aria-pressed", String(reveal));\n        });\n    }\n\n    const submitBtn = form.querySelector("button[type=submit]");
+    const passwordInput = document.getElementById("pw");
+    const passwordToggle = document.getElementById("toggleLoginPassword");
+    if (passwordInput && passwordToggle) {
+        passwordToggle.addEventListener("click", () => {
+            const reveal = passwordInput.type === "password";
+            passwordInput.type = reveal ? "text" : "password";
+            passwordToggle.textContent = reveal ? "Hide" : "Show";
+            passwordToggle.setAttribute("aria-pressed", String(reveal));
+        });
+    }
+
+    const submitBtn = form.querySelector("button[type=submit]");
     const submitBtnDefaultText = submitBtn ? submitBtn.textContent : "Login";
 
     function resetFormState() {
