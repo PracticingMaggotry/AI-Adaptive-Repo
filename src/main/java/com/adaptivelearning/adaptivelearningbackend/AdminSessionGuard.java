@@ -13,7 +13,7 @@ import java.util.Locale;
  * Server-side policy for authenticated admin sessions.
  *
  *  - An admin session is only valid if the second factor was completed in it (adminMfaOk).
- *  - No inactivity timeout; the absolute session lifetime remains enforced server-side.
+ *  - No inactivity or absolute lifetime expiry; MFA and User-Agent binding remain enforced.
  *  - Session is bound to the User-Agent it was created with.
  *  - Sensitive operations need a recent step-up (second factor re-entered within N minutes).
  */
@@ -26,10 +26,7 @@ public class AdminSessionGuard {
     public static final String K_UA = "adminUaHash";
     public static final String K_STEPUP_AT = "adminStepUpAt";
 
-    public enum Verdict { OK, NO_MFA, IDLE, ABSOLUTE, UA_MISMATCH }
-
-    @Value("${admin.session.absolute-minutes:120}")
-    private long absoluteMinutes;
+    public enum Verdict { OK, NO_MFA, UA_MISMATCH }
 
     @Value("${admin.stepup.window-minutes:10}")
     private long stepUpMinutes;
@@ -55,7 +52,6 @@ public class AdminSessionGuard {
         long now = System.currentTimeMillis();
         Long loginAt = (Long) session.getAttribute(K_LOGIN_AT);
         if (loginAt == null) return Verdict.NO_MFA;
-        if (now - loginAt > absoluteMinutes * 60_000L) return Verdict.ABSOLUTE;
         String ua = (String) session.getAttribute(K_UA);
         if (ua == null || !MessageDigest.isEqual(ua.getBytes(StandardCharsets.UTF_8),
                 uaHash(request).getBytes(StandardCharsets.UTF_8))) return Verdict.UA_MISMATCH;
