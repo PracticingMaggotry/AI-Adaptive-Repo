@@ -77,6 +77,7 @@
                         <div class="report-card-hint">Green = mastered (80%+). Blue = on track. Amber = needs practice (under 60%).</div>
                         <div class="chart-wrap">
                             <canvas id="masteryChart"></canvas>
+                            <div style="display:flex;justify-content:center;margin-top:10px;"><button type="button" id="masteryTopicsToggle" class="btn ghost" onclick="toggleMasteryTopics()" hidden>Show More…</button></div>
                         </div>
                     </div>
 
@@ -351,12 +352,23 @@
         });
     }
 
-    function renderMasteryChart(data) {
-        const labels = data.topicMastery.map(t => t.name);
-        const values = data.topicMastery.map(t => t.mastery);
-        const colors = values.map(masteryColor);
+    let masteryChartInstance = null;
+    let masteryTopicData = [];
+    let showAllMasteryTopics = false;
 
-        new Chart(document.getElementById("masteryChart").getContext("2d"), {
+    function renderMasteryChart(data) {
+        masteryTopicData = Array.isArray(data.topicMastery) ? data.topicMastery : [];
+        const visibleTopics = showAllMasteryTopics ? masteryTopicData : masteryTopicData.slice(0, 7);
+        const labels = visibleTopics.map(t => t.name);
+        const values = visibleTopics.map(t => t.mastery);
+        const colors = values.map(masteryColor);
+        const toggle = document.getElementById("masteryTopicsToggle");
+        if (toggle) {
+            toggle.hidden = masteryTopicData.length <= 7;
+            toggle.textContent = showAllMasteryTopics ? "Show Less" : "Show More…";
+        }
+        if (masteryChartInstance) masteryChartInstance.destroy();
+        masteryChartInstance = new Chart(document.getElementById("masteryChart").getContext("2d"), {
             type: "bar",
             data: {
                 labels,
@@ -380,10 +392,7 @@
                     }
                 },
                 scales: {
-                    x: {
-                        // Topic names are shown in the hover tooltip instead of under each bar.
-                        ticks: { display: false }
-                    },
+                    x: { ticks: { display: false } },
                     y: {
                         beginAtZero: true,
                         max: 100,
@@ -393,6 +402,11 @@
                 }
             }
         });
+    }
+
+    function toggleMasteryTopics() {
+        showAllMasteryTopics = !showAllMasteryTopics;
+        renderMasteryChart({ topicMastery: masteryTopicData });
     }
 
     let sortKey = "date";
