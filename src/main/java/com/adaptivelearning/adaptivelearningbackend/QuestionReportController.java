@@ -177,6 +177,8 @@ public class QuestionReportController {
             q.setPayload(req.payload.isBlank() ? null : req.payload);
         }
         questionRepository.save(q);
+        baselineTemplateService.dropForQuestion(q);
+        report.setQuestionText(q.getQuestionText());
         report.setStatus("FIXED");
         report.setReviewedAt(LocalDateTime.now());
         report.setReviewedBy((String) session.getAttribute("loggedInUserEmail"));
