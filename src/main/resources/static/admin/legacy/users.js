@@ -102,6 +102,11 @@
         });
     }
 
+    function setUserRoleFilter(value) {
+        window.userRoleFilter = value;
+        renderUsers(document.getElementById("userSearchInput")?.value || "");
+    }
+
     function setUserFlagFilter(value) {
         userFlagFilter = value;
         renderUsers(document.getElementById("userSearchInput")?.value || "");
@@ -116,6 +121,9 @@
             const q = filter.toLowerCase();
             users = users.filter(u => (u.fullName || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q));
         }
+        const roleFilter = window.userRoleFilter || "all";
+        if (roleFilter === "admins") users = users.filter(u => !!u.isAdmin);
+        else if (roleFilter === "students") users = users.filter(u => !u.isAdmin);
         if (userFlagFilter === "flagged") users = users.filter(u => u.flagged);
         else if (userFlagFilter === "notflagged") users = users.filter(u => !u.flagged);
 
@@ -129,6 +137,11 @@
           <div class="admin-card-hint">Flag suspicious users, suspend (reversible), ban an email (harsher), or request a deletion that every admin must approve. Account creation is open to all.</div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <select id="userRoleFilterSelect" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:0.85rem;background:#f8fafc;" onchange="setUserRoleFilter(this.value)">
+            <option value="all" ${(window.userRoleFilter || "all") === "all" ? "selected" : ""}>All Roles</option>
+            <option value="admins" ${(window.userRoleFilter || "all") === "admins" ? "selected" : ""}>Admins Only</option>
+            <option value="students" ${(window.userRoleFilter || "all") === "students" ? "selected" : ""}>Students Only</option>
+          </select>
           <select id="userFlagFilterSelect" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:0.85rem;background:#f8fafc;" onchange="setUserFlagFilter(this.value)">
             <option value="all" ${userFlagFilter === "all" ? "selected" : ""}>All Users</option>
             <option value="flagged" ${userFlagFilter === "flagged" ? "selected" : ""}>Flagged Only</option>
