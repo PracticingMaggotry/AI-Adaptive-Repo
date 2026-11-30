@@ -117,6 +117,7 @@
                         ${questionGone ? `
                         <button class="action-btn btn-block" data-review-action="DISMISSED">🧹 Clean Up</button>
                         ` : `
+                        <button class="action-btn" data-edit-question="${r.id}">✎ Edit Question</button>
                         <button class="action-btn btn-unblock" data-review-action="FIXED">✓ Mark Fixed</button>
                         <button class="action-btn btn-block" data-review-action="DISMISSED">✕ Dismiss</button>
                         <button class="action-btn btn-delete" data-review-action="DELETED">🗑 Delete Question</button>
@@ -125,6 +126,11 @@
                 </div>
             </div>`;
         }).join("");
+
+        listEl.querySelectorAll("[data-edit-question]").forEach(btn => {
+            const report = reportedQuestionsData.find(item => String(item.id) === btn.dataset.editQuestion);
+            btn.addEventListener("click", () => report && openReportedQuestionEditor(report));
+        });
 
         listEl.querySelectorAll("[data-report-actions]").forEach(wrap => {
             const reportId = Number(wrap.dataset.reportId);
@@ -285,6 +291,56 @@
         if (r.explanation) body += `<div style="margin-top:6px;color:#374151;"><strong>Explanation:</strong> ${escHtmlGlobal(r.explanation)}</div>`;
 
         return `<div style="${boxStyle}">${body}</div>`;
+    }
+
+    function openReportedQuestionEditor(r) {
+        const payloadText = typeof r.payload === "string" ? r.payload : JSON.stringify(r.payload || {}, null, 2);
+        showModal(`
+    <div class="modal-title">✎ Edit Reported Question</div>
+    <div class="modal-body" style="max-height:65vh;overflow:auto;">
+      <div class="ip-form-field"><label>Question</label><textarea id="editReportedText" rows="3" style="width:100%;box-sizing:border-box;">${escHtmlGlobal(r.currentQuestionText || r.questionText || "")}</textarea></div>
+      ${["A","B","C","D"].map(letter => `<div class="ip-form-field"><label>Option ${letter}</label><textarea id="editReportedOption${letter}" rows="2" style="width:100%;box-sizing:border-box;">${escHtmlGlobal(r["option"+letter] || "")}</textarea></div>`).join("")}
+      <div class="ip-form-field"><label>Correct answer</label><input id="editReportedAnswer" style="width:100%;box-sizing:border-box;" value="${escHtmlGlobal(r.correctAnswer || "")}"></div>
+      <div class="ip-form-field"><label>Hint</label><textarea id="editReportedHint" rows="2" style="width:100%;box-sizing:border-box;">${escHtmlGlobal(r.hint || "")}</textarea></div>
+      <div class="ip-form-field"><label>Explanation</label><textarea id="editReportedExplanation" rows="2" style="width:100%;box-sizing:border-box;">${escHtmlGlobal(r.explanation || "")}</textarea></div>
+      <div class="ip-form-field"><label>Advanced payload (JSON; for matching, fill-in, sorting, etc.)</label><textarea id="editReportedPayload" rows="5" spellcheck="false" style="width:100%;box-sizing:border-box;font-family:monospace;">${escHtmlGlobal(payloadText)}</textarea></div>
+      <div class="ip-form-field"><label>Admin note</label><input id="editReportedNote" style="width:100%;box-sizing:border-box;" placeholder="What did you correct?"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" id="saveReportedQuestionBtn">Save Changes</button>
+    </div>
+    <div id="editReportedStatus" style="display:none;margin-top:10px;"></div>`);
+        document.getElementById("saveReportedQuestionBtn").onclick = () => saveReportedQuestion(r.id);
+    }
+
+    async function saveReportedQuestion(reportId) {
+        const btn = document.getElementById("saveReportedQuestionBtn");
+        const payload = document.getElementById("editReportedPayload").value.trim();
+        const body = {
+            questionText: document.getElementById("editReportedText").value,
+            optionA: document.getElementById("editReportedOptionA").value,
+            optionB: document.getElementById("editReportedOptionB").value,
+            optionC: document.getElementById("editReportedOptionC").value,
+            optionD: document.getElementById("editReportedOptionD").value,
+            correctAnswer: document.getElementById("editReportedAnswer").value,
+            hint: document.getElementById("editReportedHint").value,
+            explanation: document.getElementById("editReportedExplanation").value,
+            payload,
+            adminNote: document.getElementById("editReportedNote").value
+        };
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+        try {
+            await apiFetch(`/api/admin/reports/${reportId}/question`, { method: "PUT", body: JSON.stringify(body) });
+            closeModal();
+            await loadReportedQuestions();
+            await refreshReportedBadge();
+        } catch (err) {
+            btn.disabled = false;
+            btn.textContent = "Retry";
+            setModalInlineStatus("editReportedStatus", "Could not save: " + (err.message || "Unknown error"), "error");
+        }
     }
 
     function reviewReportPrompt(reportId, action, topic, questionGone) {
