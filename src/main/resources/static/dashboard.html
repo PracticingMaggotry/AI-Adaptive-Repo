@@ -699,13 +699,17 @@
         });
     }
 
+    const TOPIC_PROGRESS_LIMIT = 7;
+    let topicProgressExpanded = false;
+
     function renderTopicProgress(topics) {
         const el = document.getElementById("topicProgress");
-        el.innerHTML = "";
-        topics.forEach(t => {
+        const list = Array.isArray(topics) ? topics : [];
+        const visible = topicProgressExpanded ? list : list.slice(0, TOPIC_PROGRESS_LIMIT);
+        el.innerHTML = visible.map(t => {
             const color = masteryColor(t.mastery);
             const label = topicBand(t.mastery).label;
-            el.innerHTML += `
+            return `
                         <div class="prog-topic">
                             <div class="prog-meta">
                                 <span class="prog-name">${escapeHtml(t.name)}</span>
@@ -715,7 +719,21 @@
                                 <div class="prog-fill" style="width:${t.mastery}%; background:${color}"></div>
                             </div>
                         </div>`;
-        });
+        }).join("");
+
+        if (list.length > TOPIC_PROGRESS_LIMIT) {
+            const hidden = list.length - TOPIC_PROGRESS_LIMIT;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "prog-toggle";
+            btn.setAttribute("aria-expanded", String(topicProgressExpanded));
+            btn.textContent = topicProgressExpanded ? "Show less" : `Show ${hidden} more`;
+            btn.addEventListener("click", () => {
+                topicProgressExpanded = !topicProgressExpanded;
+                renderTopicProgress(list);
+            });
+            el.appendChild(btn);
+        }
     }
 
     let currentDate = new Date();
@@ -903,5 +921,6 @@
 </script>
 <script src="mobile-nav.js"></script>
 <script src="ai-info.js"></script>
+<script src="tutorial.js"></script>
 </body>
 </html>

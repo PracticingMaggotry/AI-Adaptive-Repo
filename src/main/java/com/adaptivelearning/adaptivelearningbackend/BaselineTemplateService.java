@@ -122,6 +122,53 @@ public class BaselineTemplateService {
         scopeRepository.findById(q.getScopeId()).ifPresent(s -> dropFor(s.getContentHash()));
     }
 
+    /**
+     * An admin corrected a question that may be part of the shared first quiz: rewrite that question inside every
+     * stored template of the handout so the next student gets the corrected version, not the flawed one. A template
+     * that does not contain the question is left alone. Never fails the correction.
+     */
+    public void refreshAfterCorrection(Question corrected, String previousText, String previousType) {
+        if (corrected == null || corrected.getScopeId() == null || previousText == null) return;
+        try {
+            scopeRepository.findById(corrected.getScopeId()).ifPresent(s -> {
+                String hash = s.getContentHash();
+                if (!shareable(hash)) return;
+                for (BaselineTemplate t : templates.findByContentHash(hash)) {
+                    try {
+                        List<Map<String, Object>> rows = MAPPER.readValue(t.getQuestionsJson(),
+                                new TypeReference<List<Map<String, Object>>>() {});
+                        boolean patched = false;
+                        for (Map<String, Object> r : rows) {
+                            if (previousText.equals(str(r, "questionText"))
+                                    && (previousType == null || previousType.equalsIgnoreCase(str(r, "type")))) {
+                                r.put("questionText", corrected.getQuestionText());
+                                r.put("optionA", corrected.getOptionA());
+                                r.put("optionB", corrected.getOptionB());
+                                r.put("optionC", corrected.getOptionC());
+                                r.put("optionD", corrected.getOptionD());
+                                r.put("correctAnswer", corrected.getCorrectAnswer());
+                                r.put("hint", corrected.getHint());
+                                r.put("explanation", corrected.getExplanation());
+                                r.put("payload", corrected.getPayload());
+                                patched = true;
+                                break;
+                            }
+                        }
+                        if (patched) {
+                            t.setQuestionsJson(MAPPER.writeValueAsString(rows));
+                            templates.save(t);
+                        }
+                    } catch (Exception e) {
+                        // an unreadable template is no use to anyone: drop it rather than hand out a stale quiz
+                        templates.delete(t);
+                    }
+                }
+            });
+        } catch (Exception e) {
+            System.err.println("Could not refresh baseline template (non-fatal): " + e.getMessage());
+        }
+    }
+
     private static boolean shareable(String contentHash) {
         return contentHash != null && !contentHash.isBlank() && !contentHash.startsWith("unique-");
     }

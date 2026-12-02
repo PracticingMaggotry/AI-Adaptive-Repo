@@ -36,7 +36,10 @@
       <label for="email">Email:</label> <br>
       <input type="email" id="email" name="email" placeholder="Enter your email" required><br>
       <label for="pw">Password: </label> <br>
-      <input type="password" id="pw" name="password" placeholder="Enter your password" required>
+      <div class="pw-wrap">
+        <input type="password" id="pw" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+        <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password" aria-pressed="false" aria-controls="pw">Show</button>
+      </div>
       <div class="forgot-row"><button type="button" class="link-btn" id="forgotLink">Forgot password?</button></div>
       <button type="submit">Login</button>
     </form>

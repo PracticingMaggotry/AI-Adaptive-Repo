@@ -103,4 +103,44 @@ class BaselineTemplateServiceTest {
         service.save("n1:abc", "Easy", List.of(question()));
         verify(templates, never()).save(any());
     }
+
+    @Test
+    void aCorrectedQuestionIsRewrittenInsideTheSharedFirstQuiz() {
+        service.save("n1:abc", "Easy", List.of(question()));
+        ArgumentCaptor<BaselineTemplate> saved = ArgumentCaptor.forClass(BaselineTemplate.class);
+        verify(templates).save(saved.capture());
+        BaselineTemplate stored = saved.getValue();
+
+        Question corrected = question();
+        String oldText = corrected.getQuestionText();
+        corrected.setQuestionText("What does ATP mainly store?");
+        corrected.setScopeId(7L);
+        StudyScope scope = mock(StudyScope.class);
+        when(scope.getContentHash()).thenReturn("n1:abc");
+        when(scopeRepository.findById(7L)).thenReturn(Optional.of(scope));
+        when(templates.findByContentHash("n1:abc")).thenReturn(List.of(stored));
+
+        service.refreshAfterCorrection(corrected, oldText, "MCQ");
+
+        verify(templates, times(2)).save(stored);
+        assertTrue(stored.getQuestionsJson().contains("What does ATP mainly store?"));
+        assertFalse(stored.getQuestionsJson().contains("What does ATP store?"));
+    }
+
+    @Test
+    void aTemplateThatDoesNotContainTheCorrectedQuestionIsLeftAlone() {
+        BaselineTemplate other = new BaselineTemplate("n1:abc", "Easy", AiPolicy.PROMPT_VERSION,
+                "[{\"questionText\":\"Something else\",\"type\":\"MCQ\"}]");
+        Question corrected = question();
+        corrected.setScopeId(7L);
+        StudyScope scope = mock(StudyScope.class);
+        when(scope.getContentHash()).thenReturn("n1:abc");
+        when(scopeRepository.findById(7L)).thenReturn(Optional.of(scope));
+        when(templates.findByContentHash("n1:abc")).thenReturn(List.of(other));
+
+        service.refreshAfterCorrection(corrected, "What does ATP store?", "MCQ");
+
+        verify(templates, never()).save(any());
+        verify(templates, never()).delete(any());
+    }
 }

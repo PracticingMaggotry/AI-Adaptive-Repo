@@ -150,8 +150,8 @@ public class AuthInterceptor implements HandlerInterceptor {
     // ---- session checks (each returns true when it has already answered the request) ----
 
     /**
-     * Admin sessions: must have completed the second factor, and are subject to idle/absolute timeouts and
-     * User-Agent binding (OWASP Session Management Cheat Sheet; NIST SP 800-63B-4 section 5.2). Sensitive
+     * Admin sessions: must have completed the second factor and stay bound to the User-Agent they were created with
+     * (OWASP Session Management Cheat Sheet). There is no admin-specific idle or absolute timeout. Sensitive
      * operations additionally need a recent step-up. A pre-existing admin session without MFA is rejected here.
      */
     private boolean endedAdminSession(Req r) throws IOException {

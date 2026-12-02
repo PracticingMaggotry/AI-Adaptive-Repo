@@ -117,6 +117,7 @@
                         ${questionGone ? `
                         <button class="action-btn btn-block" data-review-action="DISMISSED">🧹 Clean Up</button>
                         ` : `
+                        <button class="action-btn" data-review-action="EDIT">✎ Edit Question</button>
                         <button class="action-btn btn-unblock" data-review-action="FIXED">✓ Mark Fixed</button>
                         <button class="action-btn btn-block" data-review-action="DISMISSED">✕ Dismiss</button>
                         <button class="action-btn btn-delete" data-review-action="DELETED">🗑 Delete Question</button>
@@ -131,7 +132,10 @@
             const topic = wrap.dataset.topic || "";
             const questionGone = wrap.dataset.questionGone === "true";
             wrap.querySelectorAll("button[data-review-action]").forEach(btn => {
-                btn.addEventListener("click", () => reviewReportPrompt(reportId, btn.dataset.reviewAction, topic, questionGone));
+                btn.addEventListener("click", () => {
+                    if (btn.dataset.reviewAction === "EDIT") openEditReportedQuestion(reportId);
+                    else reviewReportPrompt(reportId, btn.dataset.reviewAction, topic, questionGone);
+                });
             });
         });
     }
@@ -328,5 +332,113 @@
             btn.disabled = false;
             btn.textContent = "Retry";
             setModalInlineStatus("reviewModalStatus", "Failed: " + (err.message || "Unknown error"), "error");
+        }
+    }
+
+    // ---- Edit a reported question (POST /api/admin/reports/{id}/edit-question) ----
+
+    function openEditReportedQuestion(reportId) {
+        const r = (reportedQuestionsData || []).find(x => Number(x.id) === Number(reportId));
+        if (!r || !r.questionStillExists) return;
+        const type = String(r.type || "").toUpperCase();
+        const payload = parseReportedPayload(r);
+        const fieldStyle = "width:100%;padding:9px;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;box-sizing:border-box;";
+        const label = (text) => `<label style="display:block;font-size:.75rem;font-weight:700;color:#374151;margin:10px 0 4px;">${text}</label>`;
+        let typeFields = "";
+
+        if (type === "MCQ" || type === "PRACTICAL") {
+            const opts = [r.optionA, r.optionB, r.optionC, r.optionD];
+            const correct = String(r.correctAnswer || payload.correctAnswer || "").trim().toLowerCase();
+            const correctIdx = opts.findIndex(o => String(o || "").trim().toLowerCase() === correct);
+            typeFields = ["A", "B", "C", "D"].map((letter, i) => `
+                <div style="display:flex;gap:8px;align-items:center;margin-top:6px;">
+                    <input type="radio" name="eqCorrect" value="${i}" ${i === correctIdx ? "checked" : ""} title="Correct answer" aria-label="Option ${letter} is correct">
+                    <span style="font-weight:700;width:16px;">${letter}</span>
+                    <input type="text" id="eqOpt${i}" value="${escHtmlGlobal(opts[i] || "")}" style="${fieldStyle}">
+                </div>`).join("") +
+                `<div style="font-size:.72rem;color:#6b7280;margin-top:6px;">Select the radio button beside the correct option.${type === "PRACTICAL" ? " Practical questions need all four options." : ""}</div>`;
+        } else if (type === "TRUEFALSE") {
+            const correct = String(payload.correctAnswer || r.correctAnswer || "").toLowerCase();
+            typeFields = label("Correct answer") + `
+                <select id="eqTf" style="${fieldStyle}">
+                    <option value="True" ${correct === "true" ? "selected" : ""}>True</option>
+                    <option value="False" ${correct === "false" ? "selected" : ""}>False</option>
+                </select>`;
+        } else {
+            typeFields = label("Answer key (JSON)") + `
+                <textarea id="eqPayload" rows="10" spellcheck="false" style="${fieldStyle}font-family:monospace;font-size:.78rem;">${escHtmlGlobal(JSON.stringify(payload, null, 2))}</textarea>
+                <div style="font-size:.72rem;color:#6b7280;margin-top:4px;">This question type keeps its answer key as structured data. Keep the same field names.</div>`;
+        }
+
+        showModal(`
+    <div class="modal-title">Edit question · ${escHtmlGlobal(formatReportedType(type))}</div>
+    <div style="max-height:62vh;overflow-y:auto;padding-right:4px;">
+        ${label("Question text")}
+        <textarea id="eqText" rows="3" style="${fieldStyle}resize:vertical;">${escHtmlGlobal(r.currentQuestionText || r.questionText || "")}</textarea>
+        ${typeFields}
+        ${label("Hint")}
+        <textarea id="eqHint" rows="2" style="${fieldStyle}resize:vertical;">${escHtmlGlobal(r.hint || "")}</textarea>
+        ${label("Explanation")}
+        <textarea id="eqExplanation" rows="3" style="${fieldStyle}resize:vertical;">${escHtmlGlobal(r.explanation || "")}</textarea>
+        ${label("Admin note (optional)")}
+        <textarea id="eqNote" rows="2" style="${fieldStyle}resize:none;" placeholder="e.g. Corrected the answer to option C..."></textarea>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:.82rem;">
+            <input type="checkbox" id="eqMarkFixed" checked> Mark this report as fixed
+        </label>
+    </div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" id="eqSaveBtn">Save changes</button>
+    </div>
+    <div id="eqStatus" style="display:none; margin-top:12px; font-size:0.8rem; padding:8px 12px; border-radius:8px;"></div>`);
+        document.getElementById("eqSaveBtn").onclick = () => saveEditedReportedQuestion(reportId, type);
+    }
+
+    async function saveEditedReportedQuestion(reportId, type) {
+        const val = (id) => document.getElementById(id)?.value ?? "";
+        const body = {
+            questionText: val("eqText").trim(),
+            hint: val("eqHint").trim(),
+            explanation: val("eqExplanation").trim(),
+            adminNote: val("eqNote").trim(),
+            markFixed: !!document.getElementById("eqMarkFixed")?.checked
+        };
+
+        if (type === "MCQ" || type === "PRACTICAL") {
+            const opts = [0, 1, 2, 3].map(i => val("eqOpt" + i).trim());
+            const picked = document.querySelector('input[name="eqCorrect"]:checked');
+            const idx = picked ? Number(picked.value) : -1;
+            if (idx < 0 || !opts[idx]) {
+                setModalInlineStatus("eqStatus", "Select the correct option (it must not be blank).", "error");
+                return;
+            }
+            [body.optionA, body.optionB, body.optionC, body.optionD] = opts;
+            body.correctAnswer = opts[idx];
+        } else if (type === "TRUEFALSE") {
+            body.correctAnswer = val("eqTf");
+        } else {
+            try {
+                body.payload = JSON.parse(val("eqPayload"));
+            } catch (e) {
+                setModalInlineStatus("eqStatus", "The answer key is not valid JSON: " + e.message, "error");
+                return;
+            }
+        }
+
+        const btn = document.getElementById("eqSaveBtn");
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+        try {
+            await apiFetch(`/api/admin/reports/${reportId}/edit-question`, {
+                method: "POST",
+                body: JSON.stringify(body)
+            });
+            closeModal();
+            await loadReportedQuestions();
+            await refreshReportedBadge();
+        } catch (err) {
+            btn.disabled = false;
+            btn.textContent = "Save changes";
+            setModalInlineStatus("eqStatus", "Failed: " + (err.message || "Unknown error"), "error");
         }
     }

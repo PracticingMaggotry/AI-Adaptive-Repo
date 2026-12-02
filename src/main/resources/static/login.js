@@ -6,6 +6,19 @@ document.addEventListener("DOMContentLoaded", () => {
     errorDiv.style.cssText = "margin-top:12px; padding:10px 14px; border-radius:8px; font-size:0.85rem; display:none;";
     form.appendChild(errorDiv);
 
+    const pwInput = document.getElementById("pw");
+    const pwToggle = document.getElementById("pwToggle");
+    if (pwInput && pwToggle) {
+        pwToggle.addEventListener("click", () => {
+            const show = pwInput.type === "password";
+            pwInput.type = show ? "text" : "password";
+            pwToggle.textContent = show ? "Hide" : "Show";
+            pwToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            pwToggle.setAttribute("aria-pressed", String(show));
+            pwInput.focus();
+        });
+    }
+
     const submitBtn = form.querySelector("button[type=submit]");
     const submitBtnDefaultText = submitBtn ? submitBtn.textContent : "Login";
 
@@ -23,6 +36,12 @@ document.addEventListener("DOMContentLoaded", () => {
     window.addEventListener("pageshow", (event) => {
         if (event.persisted) {
             resetFormState();
+            if (pwInput && pwToggle) {
+                pwInput.type = "password";
+                pwToggle.textContent = "Show";
+                pwToggle.setAttribute("aria-label", "Show password");
+                pwToggle.setAttribute("aria-pressed", "false");
+            }
         }
     });
 

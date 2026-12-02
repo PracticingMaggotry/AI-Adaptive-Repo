@@ -31,7 +31,7 @@
     <main class="main">
         <div class="topbar"><h1 class="page-title">Adaptive Quiz</h1><div class="topbar-actions"><a class="user-pill" href="profile.html"><div class="avatar">U</div><div class="user-meta"><div class="user-name">User</div><div class="user-sub">General User</div></div></a></div></div>
         <div class="quiz-wrapper" id="quizWrapper">
-            <div class="quiz-meta u-display-none" id="quizMetaBar"><div class="quiz-meta-left"><span class="quiz-topic" id="quizTopicLabel"></span><span class="quiz-counter">Question <span id="questionNumber">1</span> of <span id="totalQuestions">?</span></span></div><div class="timer-ring-wrap"><div class="timer-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle class="timer-ring-track" cx="28" cy="28" r="24"/><circle class="timer-ring-fill" id="timerRingFill" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg><div class="timer-number" id="timerNumber">30</div></div><span class="timer-label">seconds</span></div></div>
+            <div class="quiz-meta u-display-none" id="quizMetaBar"><div class="quiz-meta-left"><span class="quiz-topic" id="quizTopicLabel"></span><span class="quiz-counter">Question <span id="questionNumber">1</span> of <span id="totalQuestions">?</span></span></div><div class="timer-ring-wrap"><div class="timer-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle class="timer-ring-track" cx="28" cy="28" r="24"/><circle class="timer-ring-fill" id="timerRingFill" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg><div class="timer-number" id="timerNumber">30</div></div><span class="timer-label">seconds</span><button type="button" class="timer-pause-btn" id="pauseBtn" aria-label="Pause quiz" disabled>⏸ Pause</button></div></div>
             <div class="quiz-progress-row u-display-none" id="quizProgressRow"><div class="quiz-progress-bar"><div class="quiz-progress-fill u-width-0" id="progressFill"></div></div><span class="quiz-progress-pct" id="progressPct">0%</span></div>
             <div class="quiz-loading" id="quizLoadingState"><div class="quiz-loading-spinner"></div><h3>Loading your quiz...</h3><p id="loadingTopicLabel">Fetching questions from the server.</p></div>
             <div class="question-card u-display-none" id="questionCard"><div id="quizContainer"></div><div class="quiz-nav"><button class="btn ghost" id="prevBtn">← Back</button><button class="btn primary" id="submitBtn">Submit Answer</button><button class="btn ghost u-display-color-0e7fe" id="reportBtn">🚩 Report Issue</button></div></div>
@@ -76,6 +76,13 @@
 <script src="sus-prompt.js"></script>
 <script src="progress-log.js"></script>
 <script src="replace-warning.js"></script>
+<div class="pause-overlay" id="pauseOverlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+    <div class="pause-card">
+        <h3 id="pauseTitle">Quiz paused</h3>
+        <p>Your timer is stopped. The question is hidden until you resume.</p>
+        <button type="button" class="btn primary" id="resumeBtn">▶ Resume</button>
+    </div>
+</div>
 <script>
     // Redirect the avatar/profile link to the admin panel for admin accounts
     // and populate the topbar user name
@@ -124,6 +131,7 @@
     let segmentStart = 0;    // Date.now() when the running clock started
     let segmentBase = 0;     // ms already used by that question before this start
     const frozenClocks = new Set();   // questions whose clock is finished (submitted or timed out) and must not restart
+    let paused = false;      // true while the student has paused the quiz; the running clock is banked and stopped
 
     function getTimeLimitForType(type) {
         return TIME_LIMITS[type] || TIME_LIMITS.DEFAULT;
@@ -467,6 +475,9 @@
             clearInterval(timerInterval); timerInterval = null;
             timedIndex = -1;
             frozenClocks.clear();
+            paused = false;
+            document.getElementById("pauseOverlay").hidden = true;
+            document.body.style.overflow = "";
             quizData.forEach(() => { results.push(null); spentMs.push(0); });
             document.getElementById("totalQuestions").textContent = quizData.length;
             // The first question is timed, so nothing starts until the student says so: they see how many questions
@@ -522,6 +533,7 @@
             <ul class="handout-sub" style="margin:0 0 14px;padding-left:20px;">${limitRows}</ul>
             <ul class="handout-sub" style="margin:0 0 18px;padding-left:20px;">
                 <li>If you go back to an earlier question, the running timer keeps counting.</li>
+                <li>You can pause with the Pause button beside the timer. The timer stops and the question is hidden until you resume.</li>
                 <li>When you submit an answer, that question's timer stops. If time runs out, the question is graded as unanswered.</li>
                 <li>If a question is confusing or looks wrong, use Report Issue at any time.</li>
             </ul>
@@ -555,6 +567,7 @@
         clearInterval(timerInterval);
         timerInterval = setInterval(tickTimer, 250);
         paintTimer();
+        updatePauseButton();
     }
 
     function tickTimer() {
@@ -615,11 +628,57 @@
         clearInterval(timerInterval);
         timerInterval = null;
         if (timedIndex >= 0) {
-            spentMs[timedIndex] = Math.min(limitMsFor(timedIndex), segmentBase + (Date.now() - segmentStart));
+            // While paused the time was already banked at the moment of pausing; counting again would charge the pause.
+            if (!paused) spentMs[timedIndex] = Math.min(limitMsFor(timedIndex), segmentBase + (Date.now() - segmentStart));
             frozenClocks.add(timedIndex);
             timedIndex = -1;
         }
+        updatePauseButton();
     }
+
+    // ---- Pause / resume ----
+    // Pausing banks the time used so far and stops the clock; resuming continues from that figure, so the pause itself
+    // is never charged to the question. The question is hidden while paused so a pause cannot be used to think for free.
+    function updatePauseButton() {
+        const btn = document.getElementById("pauseBtn");
+        if (!btn) return;
+        btn.disabled = !paused && timedIndex < 0;
+        btn.textContent = paused ? "▶ Resume" : "⏸ Pause";
+        btn.setAttribute("aria-label", paused ? "Resume quiz" : "Pause quiz");
+    }
+
+    function pauseQuiz() {
+        if (paused || timedIndex < 0) return;
+        spentMs[timedIndex] = Math.min(limitMsFor(timedIndex), segmentBase + (Date.now() - segmentStart));
+        clearInterval(timerInterval);
+        timerInterval = null;
+        paused = true;
+        paintTimer();
+        document.getElementById("pauseOverlay").hidden = false;
+        document.body.style.overflow = "hidden";
+        updatePauseButton();
+        document.getElementById("resumeBtn").focus();
+    }
+
+    function resumeQuiz() {
+        if (!paused) return;
+        paused = false;
+        document.getElementById("pauseOverlay").hidden = true;
+        document.body.style.overflow = "";
+        if (timedIndex >= 0) {
+            segmentBase = spentMs[timedIndex] || 0;
+            segmentStart = Date.now();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(tickTimer, 250);
+            paintTimer();
+        }
+        updatePauseButton();
+        const btn = document.getElementById("pauseBtn");
+        if (btn && !btn.disabled) btn.focus();
+    }
+
+    document.getElementById("pauseBtn").addEventListener("click", () => (paused ? resumeQuiz() : pauseQuiz()));
+    document.getElementById("resumeBtn").addEventListener("click", resumeQuiz);
 
     function renderQuestion() {
         // No stopTimer() here: moving between questions must not pause the clock of the open question.
@@ -630,6 +689,7 @@
         updateMeta();
         updateDots();
         refreshReportButtonState();
+        updatePauseButton();
     }
 
     const TYPE_LABELS = {

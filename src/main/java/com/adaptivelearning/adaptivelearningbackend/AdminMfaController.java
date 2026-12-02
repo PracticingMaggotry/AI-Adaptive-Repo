@@ -205,7 +205,6 @@ public class AdminMfaController {
         session.setAttribute("loggedInUserName", user.getFullName());
         session.setAttribute("isAdmin", Boolean.TRUE);
         guard.stamp(session, request);
-        session.setMaxInactiveInterval(guard.idleSeconds());
         activeSessions.register(user.getEmail(), session.getId());
         try {
             user.setLastKnownIp(ip);

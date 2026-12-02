@@ -565,6 +565,7 @@
 
 
     let userFlagFilter = "all"; // "all" | "flagged" | "notflagged"
+    let userRoleFilter = "all"; // "all" | "admin" | "student"
 
 
 

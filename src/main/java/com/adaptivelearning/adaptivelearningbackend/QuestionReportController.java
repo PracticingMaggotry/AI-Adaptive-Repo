@@ -207,6 +207,60 @@ public class QuestionReportController {
     }
 
 
+    /**
+     * Corrects the reported question in place (text, options, answer key, hint, explanation). The change is validated like
+     * a generated question; by default the report is marked FIXED, and the shared first-quiz copy is refreshed.
+     */
+    @PostMapping("/api/admin/reports/{id}/edit-question")
+    public ResponseEntity<Map<String, Object>> editQuestion(
+            @PathVariable Long id,
+            @RequestBody EditRequest req,
+            HttpSession session) {
+
+        if (!isAdmin(session)) return forbidden();
+
+        String adminEmail = (String) session.getAttribute("loggedInUserEmail");
+        Optional<QuestionReport> reportOpt = reportRepository.findById(id);
+        if (reportOpt.isEmpty()) return ResponseEntity.status(404).body(err("Report not found."));
+        QuestionReport report = reportOpt.get();
+
+        Optional<Question> qOpt = questionRepository.findById(report.getQuestionId());
+        if (qOpt.isEmpty()) return ResponseEntity.status(404).body(err("This question no longer exists."));
+        Question q = qOpt.get();
+
+        String previousText = q.getQuestionText();
+        String previousType = q.getType();
+        try {
+            QuestionEditService.apply(q, req);
+        } catch (QuestionEditService.InvalidEditException e) {
+            return ResponseEntity.badRequest().body(err(e.getMessage()));
+        }
+        questionRepository.save(q);
+        baselineTemplateService.refreshAfterCorrection(q, previousText, previousType);
+
+        boolean markFixed = req.markFixed == null || req.markFixed;
+        if (markFixed && "PENDING".equals(report.getStatus())) {
+            report.setStatus("FIXED");
+            report.setReviewedAt(LocalDateTime.now());
+            report.setReviewedBy(adminEmail);
+            if (req.adminNote != null && !req.adminNote.isBlank()) report.setAdminNote(req.adminNote.trim());
+            reportRepository.save(report);
+        }
+
+        activityLogRepository.save(new AdminActivityLog(
+                "edit-question",
+                "Edited reported question #" + q.getId() + " (" + abbrev(q.getQuestionText()) + ")",
+                "Topic: " + report.getTopic() + " · via Report #" + id,
+                adminEmail
+        ));
+
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", markFixed ? "Question updated and report marked as fixed." : "Question updated."
+        ));
+    }
+
+
     private Map<String, Object> toMap(QuestionReport r, long reportCount) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id",            r.getId());
@@ -267,6 +321,11 @@ public class QuestionReportController {
         public Long   questionId;
         public String reason;
         public String notes;
+    }
+
+    public static class EditRequest extends QuestionEditService.Edit {
+        public Boolean markFixed;
+        public String  adminNote;
     }
 
     public static class ReviewRequest {

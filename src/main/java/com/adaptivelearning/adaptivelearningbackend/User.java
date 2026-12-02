@@ -55,6 +55,10 @@ public class User {
     @Column(name = "warn_before_replace")
     private Boolean warnBeforeReplace;
 
+    /** Whether the student has finished or skipped the first-login website tutorial. Null (accounts that predate it) counts as seen. */
+    @Column(name = "tutorial_seen")
+    private Boolean tutorialSeen;
+
     /** True once the user has self-requested deletion of their own account (pending admin review). */
     @Column(name = "deletion_requested")
     private boolean deletionRequested = false;
@@ -126,6 +130,8 @@ public class User {
     public void setArchivedBy(String archivedBy) { this.archivedBy = archivedBy; }
 
     public boolean isDeletionRequested() { return deletionRequested; }
+    public boolean isTutorialSeen() { return tutorialSeen == null || tutorialSeen; }
+    public void setTutorialSeen(boolean tutorialSeen) { this.tutorialSeen = tutorialSeen; }
     public boolean isWarnBeforeReplace() { return warnBeforeReplace == null || warnBeforeReplace; }
     public void setWarnBeforeReplace(boolean warnBeforeReplace) { this.warnBeforeReplace = warnBeforeReplace; }
     public java.time.LocalDateTime getDeletionRequestedAt() { return deletionRequestedAt; }

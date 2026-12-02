@@ -84,6 +84,28 @@ public class AccountController {
         return ResponseEntity.ok(Map.of("success", true, "warnBeforeReplace", warn));
     }
 
+    /** Records that the student finished or skipped the first-login website tutorial, so it is not shown again on its own. */
+    @PostMapping("/tutorial-seen")
+    public ResponseEntity<Map<String, Object>> markTutorialSeen(HttpSession session) {
+        String email = (String) session.getAttribute("loggedInUserEmail");
+        if (email == null || email.isBlank()) {
+            return ResponseEntity.status(401).body(Map.of("success", false, "message", "Please log in first."));
+        }
+        if (Boolean.TRUE.equals(session.getAttribute("isAdmin"))) {
+            return ResponseEntity.ok(Map.of("success", true));
+        }
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("success", false, "message", "Account not found."));
+        }
+        User user = userOpt.get();
+        if (!user.isTutorialSeen()) {
+            user.setTutorialSeen(true);
+            userRepository.save(user);
+        }
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
     /**
      * Student password change. Needs the current password (so a stolen session alone is not enough), applies the
      * same policy as registration, and on success:

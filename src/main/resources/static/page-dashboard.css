@@ -813,3 +813,17 @@
 .u-font-size-font-weight-d5040 { font-size: 0.67rem; font-weight: 700; padding: 2px 6px; border-radius: 99px; }
 .u-padding-14px-4px.u-padding-14px-4px { padding: 14px 4px; }
 .u-font-weight-700 { font-weight: 700; }
+
+        .prog-toggle {
+            display: block;
+            margin: 10px auto 0;
+            padding: 7px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            background: #f8fafc;
+            color: #0f766e;
+            font-size: .8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .prog-toggle:hover { background: #ecfeff; }

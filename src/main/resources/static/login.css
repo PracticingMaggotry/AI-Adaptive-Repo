@@ -204,3 +204,38 @@ body {
     color: #065f46;
     border: 1px solid #bbf7d0;
 }
+
+/* Show / hide password control on the sign-in form */
+.logincard .pw-wrap {
+    position: relative;
+    margin-top: 15px;
+    margin-bottom: 12px;
+}
+
+.logincard .pw-wrap input {
+    margin: 0;
+    padding-right: 68px;
+}
+
+.logincard .pw-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: auto;
+    margin: 0;
+    padding: 6px 10px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.logincard .pw-toggle:hover {
+    background: transparent;
+    color: #e5e7eb;
+}
+
+.logincard .pw-toggle:active {
+    transform: translateY(-50%);
+}

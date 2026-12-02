@@ -208,6 +208,7 @@ public class AuthController {
 
         try {
             User user = new User(pending.email, pending.encodedPassword, pending.fullName);
+            user.setTutorialSeen(false); // new accounts get the first-login tutorial
             user.setAdmin(pending.adminAccount);
             userRepository.save(user);
             verificationStore.remove(email.trim());

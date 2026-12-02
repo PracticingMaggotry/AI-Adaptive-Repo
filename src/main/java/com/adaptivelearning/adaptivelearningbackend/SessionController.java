@@ -29,9 +29,12 @@ public class SessionController {
         // Enrolled study participants can't upload their own handouts; the UI uses this to hide upload controls.
         response.put("isParticipant", !admin && email instanceof String s && consentService.isParticipant(s));
         // Ask-before-replacing-questions setting . Admins never get the warning.
-        boolean warn = !admin && email instanceof String s
-                && userRepository.findByEmailIgnoreCase(s).map(User::isWarnBeforeReplace).orElse(true);
+        java.util.Optional<User> student = !admin && email instanceof String s
+                ? userRepository.findByEmailIgnoreCase(s) : java.util.Optional.empty();
+        boolean warn = !admin && student.map(User::isWarnBeforeReplace).orElse(true);
         response.put("warnBeforeReplace", warn);
+        // First-login website tutorial: only students who have not finished or skipped it are shown it.
+        response.put("tutorialSeen", admin || student.map(User::isTutorialSeen).orElse(true));
 
         return response;
     }

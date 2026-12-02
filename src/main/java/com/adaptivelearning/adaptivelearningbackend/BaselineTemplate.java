@@ -50,4 +50,5 @@ public class BaselineTemplate {
     public String getPromptVersion() { return promptVersion; }
     public String getQuestionsJson() { return questionsJson; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setQuestionsJson(String questionsJson) { this.questionsJson = questionsJson; }
 }

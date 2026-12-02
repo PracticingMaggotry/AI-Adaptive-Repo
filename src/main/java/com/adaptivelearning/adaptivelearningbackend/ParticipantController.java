@@ -45,7 +45,9 @@ public class ParticipantController {
             if (userRepository.findByEmailIgnoreCase(email).isPresent()) continue;
             StringBuilder pw = new StringBuilder();
             for (int k = 0; k < 10; k++) pw.append(PW_CHARS.charAt(rng.nextInt(PW_CHARS.length())));
-            userRepository.save(new User(email, passwordEncoder.encode(pw.toString()), "Participant " + code));
+            User participant = new User(email, passwordEncoder.encode(pw.toString()), "Participant " + code);
+            participant.setTutorialSeen(false); // participants get the first-login tutorial too
+            userRepository.save(participant);
             repo.save(new ParticipantCode(email, code));
             Map<String, String> a = new LinkedHashMap<>();
             a.put("code", code); a.put("email", email); a.put("password", pw.toString());

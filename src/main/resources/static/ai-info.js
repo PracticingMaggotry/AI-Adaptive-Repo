@@ -4,7 +4,7 @@
     window.__aiInfoInit = true;
 
     var CSS = `
-.aiinfo-btn{width:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#FFD400;font-weight:800;font-size:.8rem;cursor:pointer;transition:.2s}
+.aiinfo-btn{width:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#FFD400;font-weight:800;font-size:1.15rem;line-height:1;cursor:pointer;transition:.2s}
 .aiinfo-btn:hover{background:#0093ad;color:#fff;border-color:#0093ad}
 .sidebar-footer.aiinfo-row{display:flex;gap:8px;align-items:stretch}
 .sidebar-footer.aiinfo-row .logout{flex:1;min-width:0}
@@ -94,7 +94,7 @@ html.force-mobile-nav .aiinfo-btn{display:none!important}
         ov.className = "aiinfo-overlay";
         ov.innerHTML =
             '<div class="aiinfo-modal" role="dialog" aria-modal="true" aria-label="How AI is used">' +
-            '<div class="aiinfo-head"><h2>🤖 How AI (Anthropic\'s Claude) is used in this app</h2>' +
+            '<div class="aiinfo-head"><h2>ⓘ How AI (Anthropic\'s Claude) is used in this app</h2>' +
             '<button class="aiinfo-x" type="button" aria-label="Close">✕</button></div>' +
             '<div class="aiinfo-body">' + HTML + '</div></div>';
         document.body.appendChild(ov);
@@ -125,7 +125,7 @@ html.force-mobile-nav .aiinfo-btn{display:none!important}
             b.className = "aiinfo-btn";
             b.title = "How AI is used in this app";
             b.setAttribute("aria-label", "How AI is used in this app");
-            b.textContent = "AI";
+            b.textContent = "ⓘ";
             b.addEventListener("click", open);
             footer.appendChild(b);
         }
