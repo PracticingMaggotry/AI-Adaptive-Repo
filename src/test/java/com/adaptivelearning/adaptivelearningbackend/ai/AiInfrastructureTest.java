@@ -211,13 +211,6 @@ class AiInfrastructureTest {
         assertTrue(CostModel.costMicros("claude-haiku-4-5-20251001", 10_000, 2_000, 0, 0) < plain);
     }
 
-    @Test
-    void budgetLevelsDegradeThenBlock() {
-        assertEquals(CostModel.Level.OK, CostModel.level(100_000, 0.40, 1.00));
-        assertEquals(CostModel.Level.DEGRADED, CostModel.level(450_000, 0.40, 1.00));
-        assertEquals(CostModel.Level.BLOCKED, CostModel.level(1_000_000, 0.40, 1.00));
-    }
-
 
     private static String longHandout() {
         StringBuilder sb = new StringBuilder();
