@@ -52,9 +52,11 @@ public class ClaudeService {
     private static final String API_VERSION = "2023-06-01";
     private static final int MAX_TOKENS = 12000;
 
-    // Lessons are short (about 250-350 words); a tight cap bounds the cost of a runaway reply.
-    private static final int LESSON_MAX_TOKENS = 1500;
-    private static final int LESSON_UNITS_MAX_TOKENS = 2600;
+    // Lessons are short (about 250-350 words) because the prompt asks for that, not because the cap forces it. The cap is
+    // set far above any normal reply so a lesson is never cut off mid-JSON. Haiku calls add no thinking headroom, so
+    // this stays well under the 20,000-token plain (non-streaming) ceiling noted above.
+    private static final int LESSON_MAX_TOKENS = 8000;
+    private static final int LESSON_UNITS_MAX_TOKENS = 8000;
 
     @Value("${anthropic.api.key}")
     private String apiKey;
@@ -72,7 +74,7 @@ public class ClaudeService {
 
     private final RestTemplate   restTemplate = buildRestTemplate();
 
-    /** Admission control, per-student budget and usage accounting for every Anthropic call (see AiGateway). */
+    /** Admission control and usage accounting for every Anthropic call (see AiGateway). */
     @Autowired
     private AiGateway aiGateway;
     private final ObjectMapper   mapper       = new ObjectMapper();

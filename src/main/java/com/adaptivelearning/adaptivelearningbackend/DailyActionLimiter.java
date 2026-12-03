@@ -36,16 +36,12 @@ public class DailyActionLimiter {
     }
 
     /**
-     * The cap that actually applies to this student for this action: their personal
-     * override if an admin set one, otherwise the platform-wide default.
+     * The cap that applies to this student for this action. Daily limits are switched off for everyone, so this is
+     * always unlimited: neither the platform defaults in ConfigurationService nor a personal override set by an admin
+     * is enforced any more. Usage is still counted so the admin "Daily usage" view keeps working.
      */
     public int getEffectiveLimit(String actionType, String studentId) {
-        if (adminAccounts.isAdmin(studentId)) return Integer.MAX_VALUE; // admins have no daily limits
-        String type = normalize(actionType);
-        String id   = normalize(studentId);
-        return overrideRepo.findByActionTypeAndStudentId(type, id)
-                .map(UserDailyLimitOverride::getCustomLimit)
-                .orElseGet(() -> configurationService.getGlobalLimitForActionType(type));
+        return Integer.MAX_VALUE;
     }
 
     /** Atomically checks the daily limit and consumes one unit if allowed; returns false if already at the cap. */

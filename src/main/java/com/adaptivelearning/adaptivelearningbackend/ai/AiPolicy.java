@@ -112,11 +112,17 @@ public final class AiPolicy {
     public static final int PASSAGE_WORD_BUDGET = 2400;
     public static final int CHUNK_TARGET_WORDS = 160;
 
-    public static final int SCHED_MAX_CONCURRENT = 10;
+    /**
+     * Ceiling on simultaneous Anthropic calls. Set high so normal traffic never queues; the scheduler still halves its
+     * working limit (down to {@link #SCHED_MIN_CONCURRENT}) when the API itself answers 429, which is Anthropic's own
+     * rate limit and cannot be switched off from here.
+     */
+    public static final int SCHED_MAX_CONCURRENT = 100;
     public static final int SCHED_MIN_CONCURRENT = 2;
     /** Slots that only INTERACTIVE work may use, so a burst of quiz generation can never block lessons/grading. */
     public static final int SCHED_RESERVED_INTERACTIVE = 3;
-    public static final int SCHED_PER_USER_MAX = 2;
+    /** Same as the ceiling, so there is no separate per-student cap on simultaneous calls. */
+    public static final int SCHED_PER_USER_MAX = SCHED_MAX_CONCURRENT;
     public static final long SCHED_MAX_WAIT_MS = 90_000L;
     public static final long SCHED_BULK_PROMOTE_MS = 20_000L;
 
