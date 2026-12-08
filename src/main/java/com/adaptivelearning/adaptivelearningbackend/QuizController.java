@@ -473,7 +473,8 @@ public class QuizController {
         Map<Long, String> questionCategoryMap = new LinkedHashMap<>();
         try {
             List<Map<String, String>> questionsForCategorization = collectUncategorized(submission, questionMap, questionCategoryMap);
-            if (!questionsForCategorization.isEmpty()) {
+            if (!questionsForCategorization.isEmpty()
+                    && aiGateway.level(studentId) == com.adaptivelearning.adaptivelearningbackend.ai.CostModel.Level.OK) {
                 askClaudeForCategories(questionsForCategorization, questionCategoryMap);
             }
         } catch (Exception e) {
@@ -1298,6 +1299,9 @@ public class QuizController {
             generated = questionSetService.replaceSet(studentId, topic, toSave);
         } catch (QuestionSetService.ReplaceFailedException e) {
             reliabilityLogger.pipelineFailure(action, e.getMessage());
+            if (refundOnFailure) dailyActionLimiter.refund(action, studentId);
+            return ResponseEntity.ok(Map.of("success", false, "message", e.getMessage()));
+        } catch (AiGateway.BudgetExceededException e) {
             if (refundOnFailure) dailyActionLimiter.refund(action, studentId);
             return ResponseEntity.ok(Map.of("success", false, "message", e.getMessage()));
         } catch (Exception e) {

@@ -1279,8 +1279,8 @@ public class ClaudeService {
     /** Calls the Anthropic Messages API (system + single user turn), recording latency/outcome/tokens. */
     /**
      * Calls the API with up to 2 retries (3s, 6s pause) on HTTP 429 and 5xx. Timeouts are not retried.
-     * Every attempt goes through {@link AiGateway}: it queues fairly by lane and student and shrinks concurrency when
-     * the API pushes back. There is no per-student token or cost allowance. The retry pause happens OUTSIDE the slot.
+     * Every attempt goes through {@link AiGateway}: it queues fairly by lane and student, enforces the student's daily
+     * budget, and shrinks concurrency when the API pushes back. The retry pause happens OUTSIDE the slot.
      */
     private String call(String task, String systemPrompt, String userMessage, String model, int maxTokens) {
         String result = null;
@@ -1289,6 +1289,8 @@ public class ClaudeService {
                 result = aiGateway.execute(task, () -> callOnce(task, systemPrompt, userMessage, model, maxTokens));
             } catch (com.adaptivelearning.adaptivelearningbackend.ai.AiScheduler.BusyException e) {
                 return "AI service unavailable: server busy, please try again shortly.";
+            } catch (AiGateway.BudgetExceededException e) {
+                return "AI service unavailable: " + e.getMessage();
             } catch (Exception e) {
                 return "AI service unavailable: " + e.getMessage();
             }

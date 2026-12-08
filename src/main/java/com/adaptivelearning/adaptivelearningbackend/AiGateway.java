@@ -11,12 +11,16 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 /**
- * Single door to the Anthropic API: admission control (fair, lane-aware, self-tuning) and usage accounting.
- * There is no per-student token or dollar allowance: usage is recorded for the admin cost view but never blocks a call.
- * ClaudeService sends every HTTP call through {@link #execute}.
+ * Single door to the Anthropic API: admission control (fair, lane-aware, self-tuning), per-student budget, and usage
+ * accounting. ClaudeService sends every HTTP call through {@link #execute}.
  */
 @Component
 public class AiGateway {
+
+    /** Thrown instead of calling the API when the student's daily AI budget is used up. */
+    public static class BudgetExceededException extends RuntimeException {
+        public BudgetExceededException(String message) { super(message); }
+    }
 
     /** Which lane each task runs in. Unknown tasks run as STANDARD. */
     private static final Map<String, Lane> LANES = Map.ofEntries(
@@ -32,9 +36,11 @@ public class AiGateway {
 
     private final AiScheduler scheduler = AiScheduler.withDefaults();
     private final AiUsageRepository usageRepository;
+    private final AdminAccounts adminAccounts;
 
-    public AiGateway(AiUsageRepository usageRepository) {
+    public AiGateway(AiUsageRepository usageRepository, AdminAccounts adminAccounts) {
         this.usageRepository = usageRepository;
+        this.adminAccounts = adminAccounts;
     }
 
     public static Lane laneFor(String task) {
@@ -42,8 +48,25 @@ public class AiGateway {
     }
 
     public <T> T execute(String task, Callable<T> call) throws Exception {
-        return scheduler.run(AiCallContext.student(), laneFor(task), AiPolicy.SCHED_MAX_WAIT_MS, call);
+        Lane lane = laneFor(task);
+        String student = AiCallContext.student();
+        if (lane != Lane.INTERACTIVE && level(student) == CostModel.Level.BLOCKED) {
+            throw new BudgetExceededException("Daily AI allowance reached for this account. It resets at midnight Philippine time.");
+        }
+        return scheduler.run(student, lane, AiPolicy.SCHED_MAX_WAIT_MS, call);
     }
+
+    public CostModel.Level level(String studentId) {
+        if (adminAccounts.isAdmin(studentId)) return CostModel.Level.OK; // admins have no daily AI budget
+        try {
+            long micros = usageRepository.sumCostMicros(studentId, today());
+            return CostModel.level(micros, AiPolicy.BUDGET_SOFT_USD, AiPolicy.BUDGET_HARD_USD);
+        } catch (Exception e) {
+            return CostModel.Level.OK; // accounting must never take the product down
+        }
+    }
+
+    public CostModel.Level currentLevel() { return level(AiCallContext.student()); }
 
     public void onRateLimited(long retryAfterMs) { scheduler.onRateLimited(retryAfterMs); }
 

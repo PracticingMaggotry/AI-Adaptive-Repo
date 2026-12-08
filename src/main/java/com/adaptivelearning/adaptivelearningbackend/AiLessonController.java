@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 import com.adaptivelearning.adaptivelearningbackend.ai.AiPolicy;
+import com.adaptivelearning.adaptivelearningbackend.ai.CostModel;
 import com.adaptivelearning.adaptivelearningbackend.ai.LearnerPrompt;
 import com.adaptivelearning.adaptivelearningbackend.ai.LessonPlanner;
 import com.adaptivelearning.adaptivelearningbackend.ai.LessonVerifier;
@@ -143,6 +144,13 @@ public class AiLessonController {
 
         final String finalTier = tier;
         final double finalScore = score;
+
+        // Out of AI budget for today: show the newest lesson we already have for this tier instead of generating.
+        if (aiGateway.level(studentId) == CostModel.Level.BLOCKED) {
+            Optional<LessonSnapshot> stale = lessonSnapshotRepository.findFirstByScopeIdAndTierOrderByIdDesc(scope.getId(), finalTier);
+            Map<String, Object> response = stale.map(l -> parseLessonJson(l.getContentJson(), topic, finalTier, finalScore)).orElse(null);
+            if (response != null) return response;
+        }
 
         final String legacyCtx = legacyMistakes;
         final String learnerText = rendered != null && model.responseCount() > 0 ? rendered.text() : legacyCtx;
